@@ -3,6 +3,13 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Working Agreement
+
+- Run the tests for what you changed once, and the full suite once at the end. Do not benchmark, compare old and new behavior, or re-run passing tests unless asked.
+- For a bug that is hard to reproduce, or a risky change such as a migration, check as much as you need to.
+- Do what was asked. If you notice other work worth doing, list it at the end and leave it alone.
+- Do not take reports from subagents or other agents on trust. Verify them and make your own judgement.
+
 ## Development Commands
 
 ```bash
@@ -30,7 +37,7 @@ npm run build:linux           # Linux AppImage → release/
 
 # Quality checks
 npm run lint                  # ESLint (max-warnings 0)
-npm test                      # Vitest unit tests
+npm test                      # Vitest (no test files exist yet)
 
 # Startup smoke test (auto-exits after 3 seconds)
 npm run test:startup
@@ -51,10 +58,10 @@ rm -rf node_modules package-lock.json && npm install
 This app uses Electron's secure architecture with **context isolation enabled**:
 
 - **Main Process** (`src/main/`): Node.js — app lifecycle, database, IPC handlers, tray, shortcuts
-- **Preload Script** (`src/preload/preload.ts`): Compiled separately (inline `tsc` command, not via tsconfig). Bridges main ↔ renderer via `contextBridge`, exposing `window.electronAPI.*`
+- **Preload Script** (`src/preload/preload.ts`): Bundled separately by esbuild (`scripts/build-preload.js`). Bridges main ↔ renderer via `contextBridge`, exposing `window.electronAPI.*`
 - **Renderer Process** (`src/renderer/`): React app with no Node.js access
 
-**Critical**: Main and renderer have separate TypeScript configurations. The preload has no dedicated tsconfig — it uses an inline `tsc` invocation in `npm run build:preload`.
+Main and renderer have separate TypeScript configurations. `npm run build:preload` bundles the preload and everything it imports into one IIFE file, because the Electron sandbox restricts relative `require` and has no `module`/`exports`. esbuild does not type-check; `tsconfig.preload.json` covers the preload sources (`npx tsc --noEmit -p tsconfig.preload.json`).
 
 ### Dual TypeScript Compilation
 1. **`tsconfig.main.json`**: CommonJS, Node.js environment → `dist/main/`
@@ -93,17 +100,15 @@ All code must include Japanese comments explaining:
 - **何をする部分か** (What this part does)
 - **なぜ必要か** (Why this is needed)
 
-This is a core project requirement, not optional.
-
 ## Important Technical Details
 
 ### Placeholder Replacement
-Executed at copy-to-clipboard time (not at storage time) in `src/main/ipc/handlers.ts` → `replacePlaceholders()`. Supported: `{date}`, `{time}`, `{datetime}`, `{username}`, `{clipboard}`.
+Executed at copy-to-clipboard time (not at storage time) by `replacePlaceholders()`, which exists twice: `src/main/ipc/handlers.ts` and `src/main/tray/trayManager.ts`. Change both together. Supported: `{date}`, `{time}`, `{datetime}`, `{username}`, `{clipboard}`.
 
 ### Security Constraints
 - `nodeIntegration: false`, `contextIsolation: true`, `webSecurity: true`
 - IPC input validation on all channels
-- **Never** bypass these settings or enable `nodeIntegration`
+- Never bypass these settings or enable `nodeIntegration`
 
 ### Development Workflow Notes
 - **Main process changes require Electron restart** — no hot-reload for main/preload
