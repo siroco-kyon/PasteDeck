@@ -122,3 +122,6 @@ userData/
 appData/
 *.snippet
 clipboard-data/
+
+# Claude Code の個人用設定（PC ごとの許可リスト）
+.claude/settings.local.json
